@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import { runProfile } from '@deepseek-ai/dsh/profile-boot'
@@ -19,6 +19,10 @@ const environment = createLaunchEnvironmentSnapshot([{
   values: Object.fromEntries(Object.entries(process.env).filter((entry) => typeof entry[1] === 'string')),
 }])
 let sequence = 0
+
+function canonicalPath(path) {
+  return realpathSync.native(resolve(path))
+}
 
 async function call(ctx, name, args = {}) {
   const callId = `gk-coach-acceptance-${++sequence}`
@@ -94,7 +98,7 @@ async function writeFlow(ctx) {
   assert.equal(health.ok, true)
   assert.equal(health.schema_version, 7)
   assert.equal(health.plugin_version, '0.24.0')
-  assert.equal(health.data_dir, resolve(dataDir))
+  assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   const profileResult = await call(ctx, 'configure_profile', { exam_type: 'national', target_year: 2027, daily_minutes: 90 })
   assert.equal(profileResult.profile.target_year, 2027)
   const preview = await call(ctx, 'preview_knowledge_pack_import', { path: examplePack })
@@ -143,7 +147,7 @@ async function verifyFlow(ctx) {
   const progress = await call(ctx, 'get_progress')
   assert.equal(progress.finished_mocks, 1)
   const health = await call(ctx, 'health')
-  assert.equal(health.data_dir, resolve(dataDir))
+  assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   return { mode, tools: await inspectAdapter(ctx), restarted: true, score: restored.score }
 }
 
