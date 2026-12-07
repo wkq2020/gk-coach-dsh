@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -49,9 +50,9 @@ class ModelTaskTests(unittest.TestCase):
             Path(task["result_path"]).write_text(original, encoding="utf-8")
             completed_process = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "model_handoff.py"), "complete", "--task-dir", task["task_dir"]],
-                check=True, capture_output=True, text=True,
+                check=True, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"},
             )
-            completed = json.loads(completed_process.stdout)
+            completed = json.loads(completed_process.stdout.decode("ascii"))
             self.assertEqual(completed["status"], "completed")
             preview = service.preview_question_import({"path": completed["result_path"], "format": "markdown", "source_name": "任务测试", "usage_note": "测试"})
             self.assertTrue(preview["can_import"])
