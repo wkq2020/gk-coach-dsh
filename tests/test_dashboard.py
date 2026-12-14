@@ -13,7 +13,9 @@ from unittest.mock import patch
 
 from helpers import ROOT, Service, question
 from dashboard import make_server
+from gk_coach import PLUGIN_VERSION
 from test_documents import VALID_RESULT, write_docx
+from test_daily_activity_history import activity, write_result as write_daily_result
 
 
 class DashboardTests(unittest.TestCase):
@@ -72,6 +74,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertFalse(result["ok"])
 
+    def test_daily_activity_history_api_uses_completed_task_index(self):
+        task = self.server.service.create_daily_practice_task({"practice_type": "vocabulary", "difficulty": "medium", "confirmed": True})
+        write_daily_result(task, [activity("a1", "Web 历史验收", "在明确语境中辨析两个模拟词语")])
+        self.server.service.complete_model_task({"task_id": task["id"]})
+        status, _, payload = self.request("/api/daily-practice-history?practice_type=vocabulary&difficulty=medium&limit=10")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["total"], 1)
+        self.assertEqual(payload["activities"][0]["label"], "Web 历史验收")
+        self.assertFalse(payload["raw_answers_included"])
+        self.assertNotIn("用户秘密作答", json.dumps(payload, ensure_ascii=False))
+
     def test_static_security_and_authentication(self):
         request = urllib.request.Request(self.base + "/", headers={"X-GK-Coach-Token": "test-token"})
         with urllib.request.urlopen(request, timeout=10) as response:
@@ -82,6 +95,7 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("不选择代表未记录", html)
             self.assertIn('id="select-import-files"', html)
             self.assertIn('id="theme-toggle"', html)
+            self.assertIn('id="app-version"', html)
             self.assertIn('src="/theme.js"', html)
             self.assertIn('id="select-import-folder"', html)
             self.assertIn('id="source-metadata-form"', html)
@@ -102,6 +116,9 @@ class DashboardTests(unittest.TestCase):
         status, _, payload = self.request("/api/dashboard")
         self.assertEqual(status, 200)
         self.assertEqual(payload["progress"]["finished_mocks"], 0)
+        status, _, health = self.request("/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(health["plugin_version"], PLUGIN_VERSION)
 
     def test_mock_review_and_dashboard_flow(self):
         status, _, mock = self.request("/api/mocks", "POST", {"count": 2, "time_limit_seconds": 600, "taxonomy_id": "xingce.data.growth"}, origin=self.base)

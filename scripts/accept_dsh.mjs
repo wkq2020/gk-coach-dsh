@@ -51,6 +51,7 @@ function verifyArchive() {
 try {
   const sha256 = verifyArchive()
   run([dshEntry, 'plugin', '--profile', 'acceptance', 'add', archive])
+  run([dshEntry, 'plugin', '--profile', 'acceptance', 'list', 'dsh-gk-coach', '--depth=0'])
   const profilePatch = join(env.DSH_HOME, 'profiles', 'acceptance', 'cordis.patch.yml')
   const pluginConfig = {
     pythonCommand: env.GK_COACH_EXPECT_PYTHON,

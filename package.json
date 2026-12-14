@@ -1,6 +1,6 @@
 {
   "name": "dsh-gk-coach",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Local-first DeepSeek Harness plugin for Chinese civil-service exam study.",
   "type": "module",
   "main": "./dsh/index.js",
@@ -39,7 +39,7 @@
     "build": "node scripts/build_dsh.mjs",
     "test": "npm run test:core && npm run test:web && npm run test:dsh",
     "test:core": "python -m unittest discover -s tests -p test_*.py -v",
-    "test:web": "node --check web/app.js && node --check web/theme.js && node --test tests/web_copy_test.cjs tests/web_theme_test.cjs tests/web_batch_conversion_test.cjs tests/web_daily_difficulty_test.cjs tests/web_generation_difficulty_test.cjs",
+    "test:web": "node --check web/app.js && node --check web/theme.js && node --test tests/web_copy_test.cjs tests/web_theme_test.cjs tests/web_batch_conversion_test.cjs tests/web_daily_difficulty_test.cjs tests/web_generation_difficulty_test.cjs tests/web_daily_history_test.cjs",
     "test:dsh": "node --check dsh/index.js && node --test tests/dsh_adapter.test.js",
     "test:mcp": "python tests/mcp_sdk_smoke.py && python tests/mcp_e2e.py",
     "test:host": "node scripts/accept_dsh.mjs",

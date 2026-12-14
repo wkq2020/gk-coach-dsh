@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -39,14 +40,32 @@ async function call(ctx, name, args = {}) {
   return payload
 }
 
+async function completeDailyTask(ctx, task) {
+  const skill = await ctx.skills.get('gk-daily-practice')
+  const match = /"([^"]+model_handoff\.py)" complete/.exec(skill.content)
+  assert.ok(match, 'installed daily practice skill did not resolve model_handoff.py')
+  assert.equal(canonicalPath(task.handoff_script), canonicalPath(match[1]))
+  const instructions = readFileSync(resolve(task.task_dir, 'TASK.md'), 'utf8')
+  assert.ok(instructions.includes(task.handoff_script))
+  assert.ok(instructions.includes(task.handoff_command))
+  const result = spawnSync(expectedPython, [match[1], 'complete', '--task-dir', task.task_dir], {
+    encoding: 'utf8',
+    env: { ...process.env, GK_COACH_DATA_DIR: dataDir, PYTHONUTF8: '1' },
+    timeout: 120_000,
+  })
+  if (result.error) throw result.error
+  assert.equal(result.status, 0, result.stderr || result.stdout)
+  return JSON.parse(result.stdout)
+}
+
 async function waitForTools(ctx) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     const tools = ctx.tools.schemas().filter((tool) => tool.name.startsWith('mcp__gk-coach__'))
-    if (tools.length === 42) return tools
+    if (tools.length === 43) return tools
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  throw new Error('DSH did not register all 42 gk-coach tools within 30 seconds')
+  throw new Error('DSH did not register all 43 gk-coach tools within 30 seconds')
 }
 
 async function inspectAdapter(ctx) {
@@ -96,8 +115,8 @@ async function inspectAdapter(ctx) {
 async function writeFlow(ctx) {
   const health = await call(ctx, 'health')
   assert.equal(health.ok, true)
-  assert.equal(health.schema_version, 7)
-  assert.equal(health.plugin_version, '0.24.0')
+  assert.equal(health.schema_version, 8)
+  assert.equal(health.plugin_version, '0.25.0')
   assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   const profileResult = await call(ctx, 'configure_profile', { exam_type: 'national', target_year: 2027, daily_minutes: 90 })
   assert.equal(profileResult.profile.target_year, 2027)
@@ -133,8 +152,37 @@ async function writeFlow(ctx) {
   assert.equal(daily.kind, 'daily_practice')
   assert.equal(daily.practice_type, 'main_idea')
   assert.equal(daily.difficulty, 'hard')
+  assert.equal(daily.recent_activity_count, 0)
   assert.equal(daily.interaction_mode, 'one_activity_then_wait')
-  writeFileSync(statePath, JSON.stringify({ mock_id: started.mock_id }), 'utf8')
+  const activityLabel = 'DSH 隔离验收：主旨概括'
+  writeFileSync(resolve(daily.task_dir, 'result.md'), [
+    '## 练习类型', '阅读理解与主旨把握 / 困难（hard）', '',
+    '## 已完成活动', '完成一段模拟材料的主旨概括。', '',
+    '## 用户原始作答', '隔离验收原始作答，不进入活动索引。', '',
+    '## 反馈与证据', '依据模拟材料核对观点与细节。', '',
+    '## 后续建议', '按需复习，不自动排期。',
+  ].join('\n'), 'utf8')
+  writeFileSync(resolve(daily.task_dir, 'activities.json'), JSON.stringify({ activities: [{
+    activity_id: 'a1', label: activityLabel, prompt: '模拟材料：作者先介绍他人观点，再转折说明自己的立场。',
+    focus: '区分观点与主旨', source_ref: '', source_date: '',
+  }] }, null, 2), 'utf8')
+  const completedDaily = await completeDailyTask(ctx, daily)
+  assert.equal(completedDaily.activity_indexed, true)
+  assert.equal(completedDaily.activity_count, 1)
+  const history = await call(ctx, 'list_daily_practice_history', { practice_type: 'main_idea', difficulty: 'hard' })
+  assert.equal(history.total, 1)
+  assert.equal(history.activities[0].label, activityLabel)
+  assert.equal(history.raw_answers_included, false)
+  await completeDailyTask(ctx, daily)
+  assert.equal((await call(ctx, 'list_daily_practice_history', { practice_type: 'main_idea', difficulty: 'hard' })).total, 1)
+  const nextDaily = await call(ctx, 'create_daily_practice_task', {
+    practice_type: 'main_idea', minutes: 5, difficulty: 'hard', topic: '主旨概括', confirmed: true,
+  })
+  assert.equal(nextDaily.recent_activity_count, 1)
+  const nextSource = readFileSync(resolve(nextDaily.task_dir, 'chunks', '001.md'), 'utf8')
+  assert.ok(nextSource.includes(activityLabel))
+  assert.ok(!nextSource.includes('隔离验收原始作答'))
+  writeFileSync(statePath, JSON.stringify({ mock_id: started.mock_id, activity_label: activityLabel }), 'utf8')
   return { mode, tools: await inspectAdapter(ctx), score: finished.score, schema: health.schema_version }
 }
 
@@ -146,6 +194,9 @@ async function verifyFlow(ctx) {
   assert.equal(profileResult.profile.target_year, 2027)
   const progress = await call(ctx, 'get_progress')
   assert.equal(progress.finished_mocks, 1)
+  const history = await call(ctx, 'list_daily_practice_history', { practice_type: 'main_idea', difficulty: 'hard' })
+  assert.equal(history.total, 1)
+  assert.equal(history.activities[0].label, state.activity_label)
   const health = await call(ctx, 'health')
   assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   return { mode, tools: await inspectAdapter(ctx), restarted: true, score: restored.score }

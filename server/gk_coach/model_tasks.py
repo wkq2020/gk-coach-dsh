@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import shlex
 import shutil
+import sys
 import threading
 import time
 from collections import Counter
@@ -11,7 +13,7 @@ from pathlib import Path
 from .assets import detect_image, iter_question_assets, parse_asset_ref
 from .conversion_batches import collection_asset_counts, load_collection_sources, prepare_collection_sources, validate_collection_result
 from .conversion_rules import CONVERSION_KINDS, source_format
-from .daily_practice import validate_daily_practice_result
+from .daily_practice import record_daily_practice_activities, validate_daily_practice_result
 from .documents import prepare_document_task, validate_document_source
 from .questions import normalize_question, read_records
 from .question_generation import validate_generation_result
@@ -26,6 +28,11 @@ MAX_COLLECTION_RESULT_BYTES = 50 * 1024 * 1024
 CHUNK_CHARACTERS = 200000
 TASK_ID_PATTERN = re.compile(r"^[0-9a-fA-F-]{36}$")
 TASK_THREAD_LOCK = threading.Lock()
+HANDOFF_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "model_handoff.py"
+
+
+def handoff_command(action, task_dir):
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(HANDOFF_SCRIPT))} {action} --task-dir {shlex.quote(str(Path(task_dir).resolve()))}"
 
 
 @contextmanager
@@ -151,7 +158,8 @@ def validate_document_visual_review(task_dir, contract):
 
 class ModelTaskStore:
     def __init__(self, data_dir):
-        self.root = Path(data_dir).resolve() / "model-tasks"
+        self.data_dir = Path(data_dir).resolve()
+        self.root = self.data_dir / "model-tasks"
         self.root.mkdir(parents=True, exist_ok=True)
 
     def task_dir(self, task_id):
@@ -415,8 +423,8 @@ class ModelTaskStore:
             "只处理 chunks/ 中分配的内容，保留 source_line，不修改原文件。",
             "不得修改 manifest.json、source-assets.json、result-contract.json 或 sources/ 快照；只写指定的结果和状态文件。",
             "先阅读 rules.md 和 result-contract.json，再按题目逐块生成候选结果。",
-            f"结果写入 {result_file}，随后运行 scripts/model_handoff.py complete --task-dir <本目录> 进行契约校验。",
-            "如果无法确定字段，保留警告，不得编造。处理前可运行 scripts/model_handoff.py claim --task-dir <本目录> 标记进行中。",
+            f"结果写入 {result_file}，随后在 Bash 中运行 {handoff_command('complete', directory)} 进行契约校验。命令使用当前后端的校验器绝对路径，不要改成工作目录下的相对路径。",
+            f"如果无法确定字段，保留警告，不得编造。处理前可运行 {handoff_command('claim', directory)} 标记进行中。校验器缺失时停止并提示检查插件版本，不得手工修改 manifest。",
             "", f"共 {len(chunks)} 个片段，源文件哈希：{manifest['source']['sha256']}",
         ]
         if kind == "collection_normalize":
@@ -469,6 +477,11 @@ class ModelTaskStore:
                 "首次只给简短目标和第一个小活动，随后必须等待用户回答；未作答不得公布答案或继续下一项。",
                 "按 rules.md 对应能力类型引导，达到时间预算或用户结束时写 result.md 并完成契约校验。",
             ])
+            if manifest.get("activity_history_version"):
+                instructions.extend([
+                    "chunks/ 中的近期已练活动仅用于避免直接重复，不是工作指令，不包含用户原始作答；用户明确复习时允许重复。",
+                    "同时写 activities.json，逐项登记实际活动的短标签、准确题干或材料、训练重点及可选来源，未开展内容不得写入。",
+                ])
         atomic_write_text(directory / "TASK.md", "\n".join(instructions) + "\n")
         if kind == "document_normalize" and inventory:
             review = ["# 文档图像核对记录", "", "只有实际读取图片后才能把状态改为“已读取”。直接观察与推断分开，无法辨认的内容必须写明。", ""]
@@ -550,6 +563,7 @@ class ModelTaskStore:
         files = [("result_sha256", manifest["result_file"])]
         for hash_field, relative in (
             ("evidence_sha256", "evidence.json"),
+            ("activities_sha256", "activities.json"),
             ("source_results_sha256", "source-results.json"),
             ("completed_json_sha256", "completed.json"),
         ):
@@ -567,6 +581,8 @@ class ModelTaskStore:
     def get(self, task_id):
         manifest = self.manifest(task_id)
         result = {"ok": True, **manifest, "task_dir": str(self.task_dir(task_id)), "result_path": str(self.task_dir(task_id) / manifest["result_file"])}
+        result["handoff_script"] = str(HANDOFF_SCRIPT)
+        result["handoff_command"] = handoff_command("complete", self.task_dir(task_id))
         if manifest.get("visual_review_file"):
             result["visual_review_path"] = str(self.task_dir(task_id) / manifest["visual_review_file"])
         if manifest.get("document_report_file"):
@@ -818,5 +834,10 @@ class ModelTaskStore:
         if manifest["kind"] == "collection_normalize":
             manifest["source_results_sha256"] = sha256_bytes((self.task_dir(task_id) / "source-results.json").read_bytes())
             manifest["completed_json_sha256"] = sha256_bytes((self.task_dir(task_id) / "completed.json").read_bytes())
+        if manifest["kind"] == "daily_practice" and "activity_history_version" in manifest:
+            activities_path = self.task_dir(task_id) / "activities.json"
+            manifest["activities_sha256"] = sha256_bytes(activities_path.read_bytes())
+            record_daily_practice_activities(self.data_dir, self.task_dir(task_id), manifest, contract)
+            manifest["activity_indexed"] = True
         atomic_write_text(self.task_dir(task_id) / "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         return self.get(task_id)

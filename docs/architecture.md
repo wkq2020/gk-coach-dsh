@@ -64,7 +64,7 @@ JSON/JSONL/CSV 继续复用同一导入校验器，失败单文件可进入 `str
 
 ## 模型任务交接
 
-`model_tasks.py` 在独立用户数据目录的 `model-tasks/` 下创建任务包，不依赖模型 API。新任务的 `model_provider` 为 `user_managed_agent_session`；历史宿主提供方标识保持原样并可继续读取，不改写任务清单。每个包包含源哈希、分块、原始行号、规则、结果契约和状态。`gk-model-handoff` 指导当前 DSH 会话处理任务，外部 CLI 负责可选领取与完成校验，领取和完成的读改写由线程及文件锁保护。结果、契约、核对记录和片段路径均做受控校验，必需图片策略不能只靠删字段跳过。Web 只创建和展示任务，不能通过按钮伪造完成状态；MCP 分发仅允许 `TOOLS` 登记名称。完成时保存结果及相关证据哈希，事后变化返回 `invalidated`，查询保持 `ok=true` 并展示具体原因，读取、Web 使用和通用导入均拒绝失效结果；重复 complete 会重新执行类型专属校验。AI 出题在通用导入前再次验证 `simulated + ai`，错题分析以创建时 `result_requirements` 核对章节、错误记录和图片覆盖。
+`model_tasks.py` 在独立用户数据目录的 `model-tasks/` 下创建任务包，不依赖模型 API。新任务的 `model_provider` 为 `user_managed_agent_session`；历史宿主提供方标识保持原样并可继续读取，不改写任务清单。每个包包含源哈希、分块、原始行号、规则、结果契约和状态。`gk-model-handoff` 指导当前 DSH 会话处理任务，外部 CLI 负责可选领取与完成校验，领取和完成的读改写由线程及文件锁保护。专用 Skill 从 `${DSH_PLUGIN_ROOT}` 定位插件内校验器；新任务的 `TASK.md` 写入当前后端 Python 与脚本的绝对路径，查询同时返回 `handoff_script` 和 `handoff_command`，不依赖会话工作目录。结果、契约、核对记录和片段路径均做受控校验，必需图片策略不能只靠删字段跳过。Web 只创建和展示任务，不能通过按钮伪造完成状态；MCP 分发仅允许 `TOOLS` 登记名称。完成时保存结果及相关证据哈希，事后变化返回 `invalidated`，查询保持 `ok=true` 并展示具体原因，读取、Web 使用和通用导入均拒绝失效结果；重复 complete 会重新执行类型专属校验。AI 出题在通用导入前再次验证 `simulated + ai`，错题分析以创建时 `result_requirements` 核对章节、错误记录和图片覆盖。
 
 普通单文件文本源与文档提取文本上限 2 MB、结果上限 5 MB，分块约 20 万字符；批量任务的全部来源文本合计上限 20 MB，结果上限 50 MB。Word/PDF 二进制源最大 50 MB，PDF 最多 200 页。所有题库转换结果完成前都复用现有 Markdown 解析和 `normalize_question` 校验，完成不等于事实核实或允许导入。其他学习/答疑任务复用相同目录与状态约定。
 
@@ -79,6 +79,10 @@ JSON/JSONL/CSV 继续复用同一导入校验器，失败单文件可进入 `str
 `daily_practice.py` 将八类长期能力映射为独立交互提示词。Web 用三个带 `aria-pressed` 状态的原生按钮发送 `easy|medium|hard`，默认 `medium`，同时发送能力、时长和可选主题。难度进入任务快照、manifest 和结果契约，每类只注入当前档位的专项规则；主题位于不可信源数据而非规则文件，不自动批量生成题目。难度改变认知复杂度而非题量、篇幅或时长，不能静默升降档。
 
 `gk-daily-practice` 与 `/gk-coach-daily` 每次只推进一个小活动，等待真实作答后反馈。结束时 `result.md` 必须包含练习类型、已完成活动、用户原始作答、反馈与证据、后续建议；新任务的练习类型还记录实际难度，CLI 校验非空章节、类型、难度和契约匹配。缺少难度锚点的旧任务按原契约处理。这些最终文件不能证明完整交互过程或客观难度。任务不自动修改成绩、错题或复习排期。
+
+含 `activity_history_version=1` 的任务还需提交 `activities.json`。`daily_practice.py` 校验活动 ID、短标签、题干/材料、训练重点、可选来源和日期，程序计算精确内容哈希；`model_tasks.py` 在 CLI 与 Web 共用的完成路径中将活动以 `task_id + activity_id` 幂等写入 schema v8 私人表，并保存 `activities_sha256` 防止事后改写。数据库写入与 manifest 更新不是一个原子事务，失败后可重复 complete 补同步，不重复插入。活动文件与历史结果不包含用户原始作答。
+
+新任务读取同类型、同难度最近 20 个不同哈希的活动，只把短标签和训练重点作为不可信避重摘要放入 chunks，manifest 保存对应哈希。默认避免直接重复但允许主动复习，不宣称语义级不重复。`list_daily_practice_history` 提供筛选和分页，Web 近期活动列表使用同一数据库并忽略过期响应。该表进入私人备份，不进入公开知识包。
 
 历史错题分析由 `wrong_analysis.py` 从已交卷的 `attempts` 和 `mock_items` 生成不可变 JSONL 快照，只纳入明确判错的题目，同时保留后续作答用于识别纠错和重复错误。每次最多 50 道题、200 次错误，需明确确认转发。结果契约要求必要章节并覆盖所有错误 `attempt_id`；Web 只能读取已完成结果，不能通过 HTTP 领取或完成任务。私人快照不进入公开知识包。隐藏状态通过独立 Web 可见性接口切换，列表和分析任务默认都排除隐藏题及含隐藏题的材料组，隐藏数量按当前筛选范围统计；只有显式 `include_hidden=true` 才纳入，Web 在创建前显示所选隐藏题数量，不把隐藏当作删除。
 
