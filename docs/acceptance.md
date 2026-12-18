@@ -48,9 +48,10 @@ npm run test:host
 - 命令消息入队后的取消不会撤回消息；插件不提供跨用户重试的消息去重。采用历史宿主提供方标识的模型任务保持可读，新任务使用中性提供方标识。
 - 未进行真实 Web 浏览器点击、DOC 本机转换、扫描 PDF 视觉复核或真实用户数据迁移；这些由核心自动化覆盖，但仍需相应人工验收。
 - 本次 rc.2 与 rc.4 开发依赖链均存在 npm audit 上游告警；未使用 `npm audit fix --force` 或扩大未经验证的宿主范围。发布 tarball 不捆绑 `node_modules`。
-- `dsh-gk-coach@0.26.0` 已于 2026-12-18 通过 GitHub Actions 运行 `50286148770` 完成 staging，并由维护者使用 npm 账号 2FA 审批公开。registry 的 `latest` 为 `0.26.0`，`gitHead` 为 `d32b3d012bbce226b70a8e6495af25429b1a122d`，SHA-1 为 `447784072d1db760b8f56016e3d6a8d689444aa4`；发布 artifact 与 staged 记录的 SHA-1 一致。
-- 已使用全新隔离 profile 从 npm registry 安装 `dsh-gk-coach@0.26.0`，DSH `0.3.0-rc.2` 的 43 工具、完整写入和重启恢复通过。Trusted Publisher 已绑定 `wkq2020/gk-coach-dsh`、`publish.yml`、`npm` Environment，仅允许 `npm stage publish`；当前为 Pending validation，需在 npm 所示期限前用后续版本完成 OIDC 验证。没有更高公开版本，因此本轮未验收桌面插件页更新按钮。
-- 初次直接发布和旧 token staging 分别在运行 `50282959620`、`50284650433` 中被拒绝，未产生公开或 staged 残留。随后改用 staging-only token 并加入 `npm whoami` 预检后成功。GitHub 临时 `NPM_TOKEN` 已在 `0.26.1` 发布前删除，npm 临时 token 待 OIDC 验证后清理。
+- `dsh-gk-coach@0.26.0` 已于 2026-12-18 通过 GitHub Actions 运行 `50286148770` 完成 staging，并由维护者使用 npm 账号 2FA 审批公开。发布时 registry 的 `latest` 为 `0.26.0`，`gitHead` 为 `d32b3d012bbce226b70a8e6495af25429b1a122d`，SHA-1 为 `447784072d1db760b8f56016e3d6a8d689444aa4`；发布 artifact 与 staged 记录的 SHA-1 一致。
+- `dsh-gk-coach@0.26.1` 已于 2026-12-19 通过运行 `50363570977` 以纯 OIDC staging，并由维护者使用 2FA 审批公开。registry 的 `latest` 为 `0.26.1`，`gitHead` 为 `03b7a9a5d58a35baa4e10d99dffda66d7579081b`，SHA-1 为 `8fd2c61a1557d320fe27fb406fe099345896833d`；artifact 与 staged 记录一致，staged 条目明确标注 Trusted publisher / GitHub Actions。已使用全新隔离 profile 从 registry 安装到 DSH `0.3.0-rc.4`，43 工具、完整写入和重启恢复通过。
+- 已使用全新隔离 profile 从 npm registry 安装 `dsh-gk-coach@0.26.0`，DSH `0.3.0-rc.2` 的 43 工具、完整写入和重启恢复通过。Trusted Publisher 绑定 `wkq2020/gk-coach-dsh`、`publish.yml`、`npm` Environment，仅允许 `npm stage publish`；经 `0.26.1` 发布后状态已由 Pending validation 变为 Valid。本轮未操作真实用户 profile 或点击其桌面更新按钮。
+- 初次直接发布和旧 token staging 分别在运行 `50282959620`、`50284650433` 中被拒绝，未产生公开或 staged 残留。随后改用 staging-only token 并加入 `npm whoami` 预检后成功。GitHub 临时 `NPM_TOKEN` 已在 `0.26.1` 发布前删除，两个 npm 临时 token 已在 OIDC 验证后删除。
 - pnpm 会提示宿主提供的 peer 未出现在 profile 的普通依赖清单中；真实 DSH 运行时通过自身 runtime resolution 提供这些包，以上启动和调用结果验证了这一路径。
 
 ## I3 独立复现
