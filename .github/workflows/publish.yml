@@ -55,7 +55,7 @@ jobs:
           name: dsh-gk-coach-${{ inputs.version }}
           path: dist/*.tgz*
           retention-days: 14
-      - name: Publish to npm
-        run: npm publish --access public --provenance
+      - name: Stage npm release
+        run: npm stage publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
