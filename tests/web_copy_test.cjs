@@ -69,14 +69,14 @@ test("footer shows the backend version without adding markup", async () => {
     $: (selector) => selector === "#app-version" ? element : null,
     api: async (url) => {
       assert.equal(url, "/api/health");
-      return { plugin_version: "0.26.0" };
+      return { plugin_version: "0.26.1" };
     },
   };
   vm.createContext(context);
   vm.runInContext(functionSource("loadRuntimeInfo"), context);
   await context.loadRuntimeInfo();
-  assert.equal(element.textContent, "· v0.26.0");
-  assert.equal(element.title, "当前 Web 后端版本 0.26.0");
+  assert.equal(element.textContent, "· v0.26.1");
+  assert.equal(element.title, "当前 Web 后端版本 0.26.1");
 });
 
 test("footer stays blank when runtime information is unavailable", async () => {

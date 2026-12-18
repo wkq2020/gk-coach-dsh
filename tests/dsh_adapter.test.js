@@ -160,7 +160,7 @@ test('package manifest carries NOTICE and declares direct host acceptance depend
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   assert.ok(manifest.files.includes('NOTICE'))
   assert.equal(manifest.devDependencies['@deepseek-ai/dsh-launch-environment'], manifest.devDependencies['@deepseek-ai/dsh'])
-  assert.equal(manifest.engines.dsh, '0.2.2-rc.5 || 0.3.0-rc.2')
+  assert.equal(manifest.engines.dsh, '0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.4')
 })
 
 test('cancelled commands do not enqueue duplicate work', async () => {

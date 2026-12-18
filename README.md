@@ -6,7 +6,7 @@
 
 ## 环境要求
 
-- DeepSeek Harness `0.2.2-rc.5` 或 `0.3.0-rc.2`
+- DeepSeek Harness `0.2.2-rc.5`、`0.3.0-rc.2` 或 `0.3.0-rc.4`
 - Node.js：DSH 0.2.2 使用 `24.9.0+`；DSH 0.3.0 要求 `^24.22.3 || >=26.13.1`
 - Python `3.11+`
 - 安装插件时可用 `pnpm`；普通插件运行不需要执行构建
@@ -19,10 +19,10 @@
 
 ### 从 npm registry 安装（推荐）
 
-以下以 `0.26.0` 为例；该版本实际发布到 npm 后才能使用 registry 命令。可先运行 `npm view dsh-gk-coach@0.26.0 version` 核对，尚未发布时请使用离线 tarball。
+以下以 `0.26.1` 为例；该版本实际发布到 npm 后才能使用 registry 命令。可先运行 `npm view dsh-gk-coach@0.26.1 version` 核对，尚未发布时请使用离线 tarball。
 
 ```bash
-dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.1
 dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 dsh --profile gk-coach --dump-config
 dsh --profile gk-coach web
@@ -44,7 +44,7 @@ dsh --profile gk-coach web
 
 ```bash
 dsh plugin --profile gk-coach remove dsh-gk-coach
-dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.1
 dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 ```
 
@@ -52,10 +52,10 @@ dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 
 ### 从发布 tarball 离线安装
 
-下载 `dsh-gk-coach-0.26.0.tgz` 和对应 `.sha256`，核对摘要后执行：
+下载 `dsh-gk-coach-0.26.1.tgz` 和对应 `.sha256`，核对摘要后执行：
 
 ```bash
-dsh plugin --profile gk-coach add ./dsh-gk-coach-0.26.0.tgz
+dsh plugin --profile gk-coach add ./dsh-gk-coach-0.26.1.tgz
 dsh --profile gk-coach --dump-config
 dsh --profile gk-coach web
 ```
@@ -70,7 +70,7 @@ dsh --profile gk-coach web
 npm ci --ignore-scripts
 npm test
 npm run build
-dsh plugin --profile gk-coach add ./dist/dsh-gk-coach-0.26.0.tgz
+dsh plugin --profile gk-coach add ./dist/dsh-gk-coach-0.26.1.tgz
 ```
 
 Windows 的 Git Bash 中如果 `npm` shim 不可用，可使用 `npm.cmd` 执行上述 npm 命令。

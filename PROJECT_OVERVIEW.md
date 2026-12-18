@@ -69,7 +69,7 @@
 ## 快速开始
 
 ```bash
-dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.1
 dsh --profile gk-coach web
 ```
 

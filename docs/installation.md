@@ -1,11 +1,11 @@
 # 安装、更新与迁移
 
-本文以 `0.26.0` 为版本示例。registry 命令只适用于**已经发布到 npm** 的版本，可先运行 `npm view dsh-gk-coach@0.26.0 version` 核对；查询不到时不要执行移除，继续使用原有安装或离线 tarball。环境和 Python 要求见 [README](../README.md#环境要求)。
+本文以 `0.26.1` 为版本示例。registry 命令只适用于**已经发布到 npm** 的版本，可先运行 `npm view dsh-gk-coach@0.26.1 version` 核对；查询不到时不要执行移除，继续使用原有安装或离线 tarball。环境和 Python 要求见 [README](../README.md#环境要求)。
 
 ## 从 npm registry 安装（推荐）
 
 ```bash
-dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.1
 dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 dsh --profile gk-coach --dump-config
 dsh --profile gk-coach web
@@ -48,7 +48,7 @@ DSH 只列出 registry 中更高且声明兼容当前宿主的版本。没有更
 
    ```bash
    dsh plugin --profile gk-coach remove dsh-gk-coach
-   dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+   dsh plugin --profile gk-coach add dsh-gk-coach@0.26.1
    dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
    ```
 
@@ -59,10 +59,10 @@ DSH 只列出 registry 中更高且声明兼容当前宿主的版本。没有更
 
 ## 从 GitHub tarball 离线安装
 
-下载 `dsh-gk-coach-0.26.0.tgz` 和对应 `.sha256`，核对摘要后执行：
+下载 `dsh-gk-coach-0.26.1.tgz` 和对应 `.sha256`，核对摘要后执行：
 
 ```bash
-dsh plugin --profile gk-coach add ./dsh-gk-coach-0.26.0.tgz
+dsh plugin --profile gk-coach add ./dsh-gk-coach-0.26.1.tgz
 dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 dsh --profile gk-coach web
 ```

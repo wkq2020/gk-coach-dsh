@@ -25,7 +25,7 @@
 
 1. 确认当前版本既未发布也未处于 staged 状态；已发布版本不可覆盖，staged 版本也占用同一版本号。同步更新 `package.json`、`pyproject.toml`、相关安装示例和 `CHANGELOG.md`，保持稳定 SemVer，不使用预发布后缀。
 2. 合并需要发布的全部改动到 `main` 并推送，等待常规 CI 通过。工作流只允许在该仓库的 `main` 上运行。
-3. 在 GitHub **Actions → publish → Run workflow** 中选择 `main`，输入与清单完全一致的版本，例如 `0.26.0`，并完成 `npm` Environment 审批。这个 GitHub 审批与之后的 npm 2FA 审批是两个独立步骤。
+3. 在 GitHub **Actions → publish → Run workflow** 中选择 `main`，输入与清单完全一致的版本，例如 `0.26.1`，并完成 `npm` Environment 审批。这个 GitHub 审批与之后的 npm 2FA 审批是两个独立步骤。
 4. 工作流会核对输入、npm/Python 版本和更新记录；存在 `NPM_TOKEN` 时先以 `npm whoami` 验证凭据，删除 token 后跳过该检查并使用 OIDC。随后重新安装锁定依赖，运行核心、Web、DSH 适配、MCP 和真实宿主验收，再构建 tarball、生成 SHA-256 并上传为期 14 天的 Actions artifact。
 5. 只有以上步骤全部成功后，才执行 `npm stage publish --access public --provenance`。`publishConfig` 固定使用 npm 官方 registry，避免误发到镜像。工作流成功仅表示版本等待维护者审批，不能据此宣称已公开。
 6. 在 npm 账号的 **Staged Packages** 中核对包名、版本、tarball 和 provenance，再由启用 2FA 的维护者批准。需要命令行查看时使用 `npm stage list dsh-gk-coach`、`npm stage view <stage-id>` 和 `npm stage download <stage-id>`；审批命令为 `npm stage approve <stage-id>`，会要求 2FA。不要在未检查内容时批准。

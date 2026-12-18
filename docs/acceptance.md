@@ -3,7 +3,7 @@
 ## 环境
 
 - Windows，Python 3.13.12，Node.js 24.22.3。
-- DeepSeek Harness 验证版本为 `0.2.2-rc.5` 与 `0.3.0-rc.2`，pnpm `11.28.5`；默认开发锁文件使用 0.3.0。
+- DeepSeek Harness 验证版本为 `0.2.2-rc.5`、`0.3.0-rc.2` 与 `0.3.0-rc.4`，pnpm `11.28.5`；默认开发锁文件使用 `0.3.0-rc.2`。
 - 所有学习数据、DSH home、profile、会话和备份均使用临时目录，不读取真实用户数据库。
 
 ## 自动化命令
@@ -30,7 +30,7 @@ npm run test:host
 `npm run test:host` 从实际构建的 tarball 创建全新的隔离 profile，并在两个独立宿主进程中执行：
 
 - 安装前重新计算并比对 tarball SHA-256；实际归档必须包含 `NOTICE`，且不得包含缓存、数据库、其他宿主清单或 `node_modules`。
-- tarball 安装、bundle 组合和 `dsh plugin --profile acceptance list dsh-gk-coach --depth=0` 版本查询成功，`engines.dsh=0.2.2-rc.5 || 0.3.0-rc.2` 在两个真实宿主中均被接受。
+- tarball 安装、bundle 组合和 `dsh plugin --profile acceptance list dsh-gk-coach --depth=0` 版本查询成功，`engines.dsh=0.2.2-rc.5 || 0.3.0-rc.2 || 0.3.0-rc.4` 中的 rc.2 与 rc.4 均在真实宿主中被接受，0.2.2 保留 CI 回归。
 - 真实 DSH 注册 43 个 `mcp__gk-coach__*` 工具、五个 Skill 和十二个 `/gk-coach-*` 命令。
 - `gk-coach` Skill 可完整加载，资源变量已解析；系统提示词包含学习原则和 MCP 名称说明。
 - 通过 DSH 工具执行管线调用健康检查、档案配置、知识包导入、逐题作答和交卷，两题成绩为 100 分。
@@ -40,17 +40,17 @@ npm run test:host
 - 既有 gk-coach 核心创建的隔离数据由真实 DSH 成功读取，模考成绩、用户档案和进度一致。
 - 既有 gk-coach 核心成功读取 DSH 创建的模考、档案及 `user_managed_agent_session` 模型任务，双向数据兼容通过。
 - 验收结束后释放 Agent、MCP 连接和整个 DSH profile。
-- 本地已分别使用默认 DSH `0.3.0-rc.2` 和全新安装的 `0.2.2-rc.5` 执行同一 tarball 验收；新版 `ctx.tools.getAll()` 与旧版 `schemas()` 两条工具枚举路径均通过。CI 默认四矩阵验证 0.3.0，并在 Windows/Ubuntu 增加旧宿主安装、构建及真实 MCP 闭环。
+- `0.26.1` 正式包已在本地分别使用默认 DSH `0.3.0-rc.2` 和全新安装的 `0.3.0-rc.4` 执行同一 tarball 验收，两者均完成 43 工具注册、完整写入、100 分模考及重启恢复；新版 `ctx.tools.getAll()` 与旧版 `schemas()` 回退路径均保持通过。CI 默认四矩阵验证 rc.2，并在 Windows/Ubuntu 增加 0.2.2 与 rc.4 的安装、构建及真实 MCP 闭环。
 
 ## 范围与限制
 
 - 未调用真实模型 API，因此不把程序化工具验收冒充模型内容质量或真实对话验收。真实 DSH 验证命令注册及 dashboard 参数渲染；特殊字符、取消和消息正文转换另由单元测试覆盖。
 - 命令消息入队后的取消不会撤回消息；插件不提供跨用户重试的消息去重。采用历史宿主提供方标识的模型任务保持可读，新任务使用中性提供方标识。
 - 未进行真实 Web 浏览器点击、DOC 本机转换、扫描 PDF 视觉复核或真实用户数据迁移；这些由核心自动化覆盖，但仍需相应人工验收。
-- 两版 DSH 开发依赖链均存在 npm audit 上游告警；未使用 `npm audit fix --force` 或扩大未经验证的宿主范围。发布 tarball 不捆绑 `node_modules`。
+- 本次 rc.2 与 rc.4 开发依赖链均存在 npm audit 上游告警；未使用 `npm audit fix --force` 或扩大未经验证的宿主范围。发布 tarball 不捆绑 `node_modules`。
 - `dsh-gk-coach@0.26.0` 已于 2026-12-18 通过 GitHub Actions 运行 `50286148770` 完成 staging，并由维护者使用 npm 账号 2FA 审批公开。registry 的 `latest` 为 `0.26.0`，`gitHead` 为 `d32b3d012bbce226b70a8e6495af25429b1a122d`，SHA-1 为 `447784072d1db760b8f56016e3d6a8d689444aa4`；发布 artifact 与 staged 记录的 SHA-1 一致。
 - 已使用全新隔离 profile 从 npm registry 安装 `dsh-gk-coach@0.26.0`，DSH `0.3.0-rc.2` 的 43 工具、完整写入和重启恢复通过。Trusted Publisher 已绑定 `wkq2020/gk-coach-dsh`、`publish.yml`、`npm` Environment，仅允许 `npm stage publish`；当前为 Pending validation，需在 npm 所示期限前用后续版本完成 OIDC 验证。没有更高公开版本，因此本轮未验收桌面插件页更新按钮。
-- 初次直接发布和旧 token staging 分别在运行 `50282959620`、`50284650433` 中被拒绝，未产生公开或 staged 残留。随后改用 staging-only token 并加入 `npm whoami` 预检后成功。临时凭据仍应按发布指南在 OIDC 验证后清理。
+- 初次直接发布和旧 token staging 分别在运行 `50282959620`、`50284650433` 中被拒绝，未产生公开或 staged 残留。随后改用 staging-only token 并加入 `npm whoami` 预检后成功。GitHub 临时 `NPM_TOKEN` 已在 `0.26.1` 发布前删除，npm 临时 token 待 OIDC 验证后清理。
 - pnpm 会提示宿主提供的 peer 未出现在 profile 的普通依赖清单中；真实 DSH 运行时通过自身 runtime resolution 提供这些包，以上启动和调用结果验证了这一路径。
 
 ## I3 独立复现

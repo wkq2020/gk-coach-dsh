@@ -122,7 +122,7 @@ async function writeFlow(ctx) {
   const health = await call(ctx, 'health')
   assert.equal(health.ok, true)
   assert.equal(health.schema_version, 8)
-  assert.equal(health.plugin_version, '0.26.0')
+  assert.equal(health.plugin_version, '0.26.1')
   assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   const profileResult = await call(ctx, 'configure_profile', { exam_type: 'national', target_year: 2027, daily_minutes: 90 })
   assert.equal(profileResult.profile.target_year, 2027)

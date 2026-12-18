@@ -6,7 +6,7 @@
 
 Python 核心运行时零第三方依赖，要求 Python 3.11+；仅 PDF 解析使用可选的 PyMuPDF，DOCX 仍由标准库解析。DSH 适配层使用与宿主版本匹配的 Cordis、LLM、MCP client 包和 Schemastery。入口、任务脚本和 Skill 资源均根据 `import.meta.url` 从实际安装目录解析，不依赖用户工作目录。
 
-插件清单明确支持 DSH `0.2.2-rc.5` 与 `0.3.0-rc.2`，分别对应 Cordis 4.1/4.2 和 Schemastery 3.19/3.20；默认开发锁文件使用 0.3.0，CI 另外安装旧宿主执行真实回归。新版工具枚举使用 `ctx.tools.getAll()`，验收脚本保留旧版 `schemas()` 回退，运行时注册和健康检查接口不变。
+插件清单明确支持 DSH `0.2.2-rc.5`、`0.3.0-rc.2` 与 `0.3.0-rc.4`，分别对应 Cordis 4.1/4.2 和 Schemastery 3.19/3.20；默认开发锁文件使用 rc.2，CI 另外安装 0.2.2 和 rc.4 执行真实回归。新版工具枚举使用 `ctx.tools.getAll()`，验收脚本保留旧版 `schemas()` 回退，运行时注册和健康检查接口不变。
 
 适配层将 `pythonCommand` 同时传给 MCP 和脚本工作流，将 `dataDir` 同时传给 MCP 与 dashboard 的 `--data-dir` 参数。模板先以函数替换器展开插件路径、解释器和数据目录，再以函数替换器插入原始 `$ARGUMENTS`，避免 `$` 模式和用户文本中的插件标记被二次解释。父插件注入 `tools`，等待 MCP 子 Fiber 激活，并在 fail-fast 模式下确认健康工具已注册。
 
