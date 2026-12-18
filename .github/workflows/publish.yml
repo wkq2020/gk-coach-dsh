@@ -43,6 +43,15 @@ jobs:
         run: |
           npm install --global npm@latest
           npm --version
+      - name: Verify npm authentication
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            npm whoami
+          else
+            echo "No NPM_TOKEN; using Trusted Publishing"
+          fi
       - run: python -m pip install "PyMuPDF==1.27.2.2" "mcp==1.27.0"
       - run: npm ci --ignore-scripts
       - run: npm test
