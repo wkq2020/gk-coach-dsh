@@ -8,7 +8,7 @@ PDF 文本提取、分页图像检测和页面渲染使用可选依赖 `PyMuPDF=
 
 ## DSH 适配层
 
-DSH 适配层使用 `@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-llm`、`@deepseek-ai/cordis` 和 `@deepseek-ai/schemastery`。DSH 相关包固定为 `0.2.2-rc.5`，Cordis 使用其发布元数据要求的 `~4.1.0`，Schemastery 使用 `~3.19.0`。这些包由宿主或包管理器提供，不直接捆绑在本项目 tarball 中；各自遵循其原有许可。
+DSH 适配层使用 `@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-llm`、`@deepseek-ai/cordis` 和 `@deepseek-ai/schemastery`。DSH `0.2.2-rc.5` 对应 Cordis `~4.1.0`、Schemastery `~3.19.0`，DSH `0.3.0-rc.2` 对应 Cordis `~4.2.0`、Schemastery `~3.20.0`；默认开发锁文件使用后者。这些包由宿主或包管理器提供，不直接捆绑在本项目 tarball 中；各自遵循其原有许可。
 
 ## 开发验收
 

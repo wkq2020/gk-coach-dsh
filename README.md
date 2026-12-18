@@ -2,12 +2,12 @@
 
 **DeepSeek Harness 插件 + 本地 Web 图形界面 + SQLite。** 提供来源可追溯的公考题库、客观题模考、错题诊断、间隔复习、时政卡片、知识包分享和私人备份。
 
-本项目面向 DeepSeek Harness 独立发布，不安装或修改其他宿主配置。Python 业务核心和默认数据目录沿用 gk-coach 0.24.0 的既有约定，并迁移其后续今日学习活动索引；数据格式与包含 schema v8 的 gk-coach 核心兼容。
+本项目面向 DeepSeek Harness 独立发布，不安装或修改其他宿主配置。Python 业务核心和默认数据目录沿用 gk-coach 0.24.0 的既有约定，并同步其后续活动索引、质量预检和审查修复；数据格式与包含 schema v8 的 gk-coach 核心兼容。
 
 ## 环境要求
 
-- DeepSeek Harness `0.2.2-rc.5`
-- Node.js `24.9.0+`
+- DeepSeek Harness `0.2.2-rc.5` 或 `0.3.0-rc.2`
+- Node.js：DSH 0.2.2 使用 `24.9.0+`；DSH 0.3.0 要求 `^24.22.3 || >=26.13.1`
 - Python `3.11+`
 - 安装插件时可用 `pnpm`；普通插件运行不需要执行构建
 - PDF 处理可选安装 `PyMuPDF==1.27.2.2`
@@ -17,32 +17,50 @@
 
 ## 安装
 
-### 从发布 tarball 安装
+### 从 npm registry 安装（推荐）
 
-下载 `dsh-gk-coach-0.25.0.tgz` 和对应 `.sha256`，核对摘要后执行：
+以下以 `0.26.0` 为例；该版本实际发布到 npm 后才能使用 registry 命令。可先运行 `npm view dsh-gk-coach@0.26.0 version` 核对，尚未发布时请使用离线 tarball。
 
 ```bash
-dsh plugin --profile gk-coach add ./dsh-gk-coach-0.25.0.tgz
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
 dsh --profile gk-coach --dump-config
 dsh --profile gk-coach web
 ```
 
-首次创建 profile 时，DSH 会加入其基础组合包。不要把本插件安装进用于日常生产验收的 profile，除非已经完成数据备份。
+首次创建 profile 时，DSH 会加入其基础组合包。不要把本插件安装进用于日常生产验收的 profile，除非已经完成数据备份。在 DSH 中使用 `/gk-coach-dashboard` 启动本地 Web。
 
-### 升级已安装插件
+### 在桌面插件页更新
 
-1. 先备份私人学习数据并记录正在使用的 `dataDir`。如果旧 Web 后端仍在运行，在其终端按 `Ctrl+C` 停止。
-2. 对同一 profile 安装新版 tarball，并核对已安装版本：
+以自身包名从 npm registry 安装的插件，可在 DSH 桌面 **Plugins/插件** 页检查并选择兼容的更高版本。先备份私人学习数据并停止旧 Web 后端，再点击更新；按提示重启 DSH 会话，并从更新后的 DSH 使用 `/gk-coach-dashboard` 启动新 Web。
 
-   ```bash
-   dsh plugin --profile gk-coach add ./dsh-gk-coach-0.25.0.tgz
-   dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
-   ```
+更新后用 `dsh plugin --profile gk-coach list dsh-gk-coach --depth=0` 核对插件版本，同时核对 Web 页脚的 `v版本号`。插件安装和 Web 后端是两个独立进程：只重启 DSH 不会替换仍在运行的旧 Web，只刷新浏览器也不会升级插件。页面底部版本取自当前 Web 后端的 `/api/health`，安装版本以上述 `list` 结果为准。
 
-3. 重启 DSH 会话，使宿主重新加载插件；DSH 不使用 `/plugins install` 或 `/reload` 流程。
-4. 从更新后的 DSH 使用 `/gk-coach-dashboard` 启动本地 Web。不要继续运行旧源码目录或旧安装副本中的 `server/dashboard.py`。
+本地目录、`file:` 和 tarball 安装不具备这种 registry 更新资格，详见[安装、更新与迁移](docs/installation.md)。
 
-插件安装和 Web 后端是两个独立进程：只重启 DSH 不会替换仍在运行的旧 Web，只刷新浏览器也不会升级插件。页面底部以小字显示 `v版本号`，取自当前 Web 后端的 `/api/health`；安装版本以上述 `dsh plugin … list` 结果为准。
+### 现有 tarball/file 用户迁移到 registry
+
+先导出私人备份，记录原 `dataDir` 和自定义配置，停止旧 Web 及该 profile 的 DSH 会话。确认目标版本已经发布且不低于当前数据使用的核心版本，再在同一 profile 执行：
+
+```bash
+dsh plugin --profile gk-coach remove dsh-gk-coach
+dsh plugin --profile gk-coach add dsh-gk-coach@0.26.0
+dsh plugin --profile gk-coach list dsh-gk-coach --depth=0
+```
+
+这只是安装来源切换，不要指定新数据目录或向非空数据库恢复备份。重新打开 DSH 和 `/gk-coach-dashboard`，核对两端版本和原学习记录。完整备份边界、失败处理和离线升级见[迁移指南](docs/installation.md#现有-tarballfile-或源码目录用户的一次性迁移)。
+
+### 从发布 tarball 离线安装
+
+下载 `dsh-gk-coach-0.26.0.tgz` 和对应 `.sha256`，核对摘要后执行：
+
+```bash
+dsh plugin --profile gk-coach add ./dsh-gk-coach-0.26.0.tgz
+dsh --profile gk-coach --dump-config
+dsh --profile gk-coach web
+```
+
+对同一 profile 安装新版 tarball 可以离线升级，但每次都要手工下载和安装；安装后仍需重启 DSH，并通过 `/gk-coach-dashboard` 启动新 Web。
 
 如果模型提示找不到 `scripts/model_handoff.py`，不要手工修改 manifest 或任务状态。先核对插件与 Web 后端版本，再重新安装匹配版本并重启两端。新任务会记录当前后端的校验器绝对路径和命令；旧任务无需重建，查询时会按当前后端返回命令。
 
@@ -52,12 +70,12 @@ dsh --profile gk-coach web
 npm ci --ignore-scripts
 npm test
 npm run build
-dsh plugin --profile gk-coach add ./dist/dsh-gk-coach-0.25.0.tgz
+dsh plugin --profile gk-coach add ./dist/dsh-gk-coach-0.26.0.tgz
 ```
 
-Windows 的 Git Bash 中如果 `npm`  shim 不可用，可使用 `npm.cmd` 执行上述 npm 命令。
+Windows 的 Git Bash 中如果 `npm` shim 不可用，可使用 `npm.cmd` 执行上述 npm 命令。
 
-包内直接提供 JavaScript 入口，不需要 TypeScript 构建或 Git 安装时的 `prepare` 授权。
+包内直接提供 JavaScript 入口，不需要 TypeScript 构建或 Git 安装时的 `prepare` 授权。维护者的 npm 配置和发布步骤见[发布指南](docs/publishing.md)。
 
 ## 可用工作流
 
@@ -90,11 +108,17 @@ DSH 还提供 `gk-coach`、`gk-model-handoff`、`gk-question-generator`、`gk-da
 - 今日学习八类能力各有独立分档规则，仍坚持一次一个活动并等待真实作答，不用增加题量、篇幅、时长或繁算制造难度。
 - 难度是 AI 设计目标和人工复核信息，不是统计标定结果；AI 出题难度不写入题库，缺少难度锚点的旧任务继续按原契约完成。
 
+新 AI 出题任务启用 `quality_policy_version=1`，逐题提交 `quality_check`。程序用精确分数复算声明的算式、枚举有限逻辑模型并检查近似重复；同材料但明确不同指标的问题可以并存。`source_review` 表示仍需人工证据复核，机器通过不证明题干语义、资料对应关系或实际难度。
+
 ### 今日学习近期避重
 
 完成含活动历史版本的新任务时，`activities.json` 会登记实际活动的短标签、题干或材料、训练重点和内容哈希，不包含原始作答。活动索引用作跨天、跨任务的近期避重参考，并显示在页面“近期活动索引”中；也可通过 `list_daily_practice_history` 按类型、难度、关键词和日期查询。
 
 默认只附带同类型、同难度最近 20 个去重活动，明确复习仍允许重复；该机制避免直接重复，不保证近似题永不出现。普通 AI 资料出题仍执行同一结果内的规范化重复题干校验，不把今日学习活动索引当作跨题库语义去重。
+
+八类练习单次任务固定一个核心母题，跨任务优先轮换；主动复习和错题重做允许同母题不同语境。题干必须自包含，常识区分遮义回忆与情境应用，阅读加入作答后干扰项辨析，申论强调“核心动词＋具体对象”的规范提炼，速算按通常四舍五入并说明精度。政治理论和真实时政优先使用权威来源，无材料时先等待用户选择补料或稳定概念练习。
+
+新任务中的速算和数量活动必须提交 `arithmetic` 证据，逻辑活动提交 `logic` 或带理由的 `source_review`。证据保存在任务文件中，不记录原始作答、不进入公开知识包；重复 complete 会同步活动新增、修改和删除。
 
 示例见 `examples/difficulty-comparison.md`；该示例是模拟内容，不作为真实用户难度标定。
 
@@ -174,7 +198,7 @@ npm run build
 npm run test:host
 ```
 
-`test:host` 会使用实际 tarball、临时 `DSH_HOME` 和临时学习目录，完成 DSH 插件安装、43 工具与 12 命令检查、示例题模考、今日学习活动索引及避重、历史查询和重启恢复；不会使用真实用户数据。
+`test:host` 会使用实际 tarball、临时 `DSH_HOME` 和临时学习目录，完成 DSH 插件安装、43 工具与 12 命令检查、示例题模考、AI 出题质量预检、今日学习活动索引及避重、历史查询和重启恢复；不会使用真实用户数据。默认锁文件验证 DSH 0.3.0，CI 另在 Windows/Ubuntu 安装 DSH 0.2.2 执行旧宿主回归。
 
 实际验收结果和限制见[验收记录](docs/acceptance.md)。测试必须使用临时 `GK_COACH_DATA_DIR` 和隔离 DSH profile，不得读取或覆盖真实学习记录。
 

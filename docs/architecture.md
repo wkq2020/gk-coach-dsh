@@ -6,6 +6,8 @@
 
 Python 核心运行时零第三方依赖，要求 Python 3.11+；仅 PDF 解析使用可选的 PyMuPDF，DOCX 仍由标准库解析。DSH 适配层使用与宿主版本匹配的 Cordis、LLM、MCP client 包和 Schemastery。入口、任务脚本和 Skill 资源均根据 `import.meta.url` 从实际安装目录解析，不依赖用户工作目录。
 
+插件清单明确支持 DSH `0.2.2-rc.5` 与 `0.3.0-rc.2`，分别对应 Cordis 4.1/4.2 和 Schemastery 3.19/3.20；默认开发锁文件使用 0.3.0，CI 另外安装旧宿主执行真实回归。新版工具枚举使用 `ctx.tools.getAll()`，验收脚本保留旧版 `schemas()` 回退，运行时注册和健康检查接口不变。
+
 适配层将 `pythonCommand` 同时传给 MCP 和脚本工作流，将 `dataDir` 同时传给 MCP 与 dashboard 的 `--data-dir` 参数。模板先以函数替换器展开插件路径、解释器和数据目录，再以函数替换器插入原始 `$ARGUMENTS`，避免 `$` 模式和用户文本中的插件标记被二次解释。父插件注入 `tools`，等待 MCP 子 Fiber 激活，并在 fail-fast 模式下确认健康工具已注册。
 
 命令消息入队后的取消不会撤回该消息；插件只保证进入处理器前已取消的请求不会入队，不提供跨用户重试的消息去重。
@@ -17,14 +19,14 @@ MCP 支持 initialize、ping、tools/list、tools/call。业务结果同时提�
 SQLite 是唯一运行期事实来源。每次写操作使用 `BEGIN IMMEDIATE` 事务，启用外键、busy timeout 和 WAL。`schema_migrations` 记录版本；用户数据目录由 `GK_COACH_DATA_DIR` 或操作系统标准位置决定。版本 2 扩展考试类型并增加 `exam_name`、`syllabus_version`，迁移时保留外键、历史模考和作答，重算含考试分类的内容哈希。
 
 - 公共内容：`questions`、`answers`、`question_sources`、`question_tags`、`knowledge_cards`、`card_revisions`、`taxonomy`、`current_affairs`。
-- 私人学习：`profile`、`mocks`、`mock_items`、`attempts`、`hidden_wrong_questions`、`favorite_questions`、`study_tasks`、`reviews`、`review_events`、`private_notes`。
+- 私人学习：`profile`、`mocks`、`mock_items`、`attempts`、`hidden_wrong_questions`、`favorite_questions`、`study_tasks`、`reviews`、`review_events`、`private_notes`、`daily_practice_activities`。
 - 谱系：`imported_packages`、`imported_objects` 保存来源包、原始 ID、版本和合并历史。
 
 `mock_items` 同时保存题干和判分答案快照，题库升级不改变历史成绩。进行中的 `get_mock` 不返回正误或参考答案。作答先保存原始记录，再由确定性规则判分。
 
 `selection.py` 读取已完成模考的作答历史和最近试卷。默认 smart 策略按“包含未做题的题组 → 仍需重做的未隐藏错题组 → 最早练习的旧题组”排序，并在同优先级内避开最近 N 场、保留随机性。隐藏错题保留普通候选资格，但不获得错题优先级，选中数量单独记录。严格 `allow_repeat=false` 排除任何含作答记录的题组；材料组始终原子选择。返回新题、复习题、重复题和近期重复数量，重复补充必须显式警告。`random` 保留原算法，`retest_of` 语义不变。
 
-`actions.py` 将待办任务按日期、知识点和动作聚合为 `action_groups`。隐藏错题的 `retake` 待办从行动组和七天视图过滤但不删除，恢复后重新出现。错题优先从 `mock_items.snapshot_json` 还原主考点，即使当前题目已归档也不丢分类；每批最多 10 题，阶段再测保留原卷。行动组同时检查原题是否可用，标出失效数量并禁止无效组卷。新题优先卡片实时统计当前考试可用题与未做题，使用 smart 且允许补旧，和七天计划针对练习分开。`study_task_ids` 随试卷快照保存，只有正常交卷才完成关联任务。主动放弃写为 `abandoned`，原始作答保留，但不进入成绩、错题待办或薄弱点统计；旧的 `finished` 记录无法反推是否曾放弃，不做追溯改写。
+`actions.py` 将待办任务按日期、知识点和动作聚合为 `action_groups`。隐藏错题的 `retake` 待办从行动组和七天视图过滤但不删除，恢复后重新出现。错题优先从 `mock_items.snapshot_json` 还原主考点，即使当前题目已归档也不丢分类；每批最多 10 题，阶段再测保留原卷且 Web 不再叠加单一知识点过滤。行动组同时检查原题是否可用，标出失效数量并禁止无效组卷。新题优先卡片实时统计当前考试可用题与未做题，`other` 同时按档案中的具体 `exam_name` 过滤并透传组卷，使用 smart 且允许补旧，和七天计划针对练习分开。`study_task_ids` 随试卷快照保存，只有正常交卷才完成关联任务。主动放弃写为 `abandoned`，原始作答保留，但不进入成绩、错题待办或薄弱点统计；旧的 `finished` 记录无法反推是否曾放弃，不做追溯改写。
 
 `task_management.py` 支持待办标题/日期编辑、待办删除和失效错题转同类练习，只处理 pending 任务并要求明确确认。删除不移除模考、作答或错题历史；转换仅解除失效原题关联并保留知识点、日期，混合组只处理失效项。schema v5 增加 `study_tasks.custom_title`，区分系统分组标题和用户自定义标题。
 
@@ -64,7 +66,7 @@ JSON/JSONL/CSV 继续复用同一导入校验器，失败单文件可进入 `str
 
 ## 模型任务交接
 
-`model_tasks.py` 在独立用户数据目录的 `model-tasks/` 下创建任务包，不依赖模型 API。新任务的 `model_provider` 为 `user_managed_agent_session`；历史宿主提供方标识保持原样并可继续读取，不改写任务清单。每个包包含源哈希、分块、原始行号、规则、结果契约和状态。`gk-model-handoff` 指导当前 DSH 会话处理任务，外部 CLI 负责可选领取与完成校验，领取和完成的读改写由线程及文件锁保护。专用 Skill 从 `${DSH_PLUGIN_ROOT}` 定位插件内校验器；新任务的 `TASK.md` 写入当前后端 Python 与脚本的绝对路径，查询同时返回 `handoff_script` 和 `handoff_command`，不依赖会话工作目录。结果、契约、核对记录和片段路径均做受控校验，必需图片策略不能只靠删字段跳过。Web 只创建和展示任务，不能通过按钮伪造完成状态；MCP 分发仅允许 `TOOLS` 登记名称。完成时保存结果及相关证据哈希，事后变化返回 `invalidated`，查询保持 `ok=true` 并展示具体原因，读取、Web 使用和通用导入均拒绝失效结果；重复 complete 会重新执行类型专属校验。AI 出题在通用导入前再次验证 `simulated + ai`，错题分析以创建时 `result_requirements` 核对章节、错误记录和图片覆盖。
+`model_tasks.py` 在独立用户数据目录的 `model-tasks/` 下创建任务包，不依赖模型 API。新任务的 `model_provider` 为 `user_managed_agent_session`；历史宿主提供方标识保持原样并可继续读取，不改写任务清单。每个包包含源哈希、分块、原始行号、规则、结果契约和状态。`gk-model-handoff` 指导当前 DSH 会话处理任务，外部 CLI 负责可选领取与完成校验，领取和完成的读改写由线程及文件锁保护。专用 Skill 从 `${DSH_PLUGIN_ROOT}` 定位插件内校验器；新任务的 `TASK.md` 写入当前后端 Python 与脚本的绝对路径，查询同时返回 `handoff_script` 和 `handoff_command`，不依赖会话工作目录。结果、契约、核对记录和片段路径均做受控校验，必需图片策略不能只靠删字段跳过。Web 只创建和展示任务，不能通过按钮伪造完成状态；MCP 分发仅允许 `TOOLS` 登记名称。完成时保存结果及相关证据哈希，事后变化返回 `invalidated`，查询保持 `ok=true` 并展示具体原因，读取、Web 使用和通用导入均拒绝失效结果；重复 complete 会重新执行类型专属校验，并在新分支校验成功后清理 `no_questions`、旧质量报告等互斥状态。AI 出题在通用导入前再次验证 `simulated + ai`，错题分析以创建时 `result_requirements` 核对章节、错误记录和图片覆盖。
 
 普通单文件文本源与文档提取文本上限 2 MB、结果上限 5 MB，分块约 20 万字符；批量任务的全部来源文本合计上限 20 MB，结果上限 50 MB。Word/PDF 二进制源最大 50 MB，PDF 最多 200 页。所有题库转换结果完成前都复用现有 Markdown 解析和 `normalize_question` 校验，完成不等于事实核实或允许导入。其他学习/答疑任务复用相同目录与状态约定。
 
@@ -74,15 +76,15 @@ JSON/JSONL/CSV 继续复用同一导入校验器，失败单文件可进入 `str
 
 `question_generation.py` 接收粘贴文本并创建私人出题任务。`data_analysis` 模式要求完整材料与可复核计算，`knowledge` 模式只按资料明确考点出题。Web 用三个带 `aria-pressed` 状态的原生按钮提交 `easy|medium|hard`，默认 `medium`；后端按模式生成基础、适中或困难的专项规则，并将选择锚定到 manifest 和结果契约。该目标不写入题库；今日学习复用相同的枚举和按钮形态，但使用独立的分类型交互规则。
 
-模型生成 `completed.md` 和 `evidence.json`，逐题提供逐字引文、源行号、考点、作答理由；新任务另要求与任务一致的 `difficulty` 和非空 `difficulty_basis`，缺少难度锚点的旧任务继续按原契约处理。完成时复用 `normalize_question`，再检查题量、四选一、AI 标识、目标分类、知识分类和引文。难度字段只供一致性校验与人工复核，不能证明客观难度。资料不足允许 `insufficient` 结果，但不能导入。契约通过仍需常规预览与用户确认，不证明事实或计算已核实。专用 `gk-question-generator` Skill 与 `/gk-coach-generate` 复用同一任务目录和 CLI 状态。
+模型生成 `completed.md` 和 `evidence.json`，逐题提供逐字引文、源行号、考点、作答理由；新任务另要求与任务一致的 `difficulty`、非空 `difficulty_basis` 和 `quality_check`，缺少对应锚点的旧任务继续按原契约处理。完成时复用 `normalize_question`，再检查题量、四选一、AI 标识、目标分类、知识分类和引文。`question_quality.py` 以安全语法树和精确分数复算声明的算式，以有限域枚举核对逻辑选项，并用整体相似度、字符片段覆盖率和共享实质语句识别近似重复；同材料但明确不同考点的资料分析题不按重复阻断。科学计数法指数、开放数值精度和逻辑值类型均有明确边界。任务完成与 AI 结果导入前共用这套校验。`source_review` 只保留人工证据复核，不计入机器通过数。机器通过不证明模型忠实理解题干，难度字段也不证明客观难度。资料不足允许 `insufficient` 结果，但不能导入。契约通过仍需常规预览与用户确认。专用 `gk-question-generator` Skill 与 `/gk-coach-generate` 复用同一任务目录和 CLI 状态。
 
-`daily_practice.py` 将八类长期能力映射为独立交互提示词。Web 用三个带 `aria-pressed` 状态的原生按钮发送 `easy|medium|hard`，默认 `medium`，同时发送能力、时长和可选主题。难度进入任务快照、manifest 和结果契约，每类只注入当前档位的专项规则；主题位于不可信源数据而非规则文件，不自动批量生成题目。难度改变认知复杂度而非题量、篇幅或时长，不能静默升降档。
+`daily_practice.py` 将八类长期能力映射为独立交互提示词，题型名称与 Web 显示保持一致。Web 用三个带 `aria-pressed` 状态的原生按钮发送 `easy|medium|hard`，默认 `medium`，同时发送能力、时长和可选主题。难度进入任务快照、manifest 和结果契约，每类只注入当前档位的专项规则；主题位于不可信源数据而非规则文件，不自动批量生成题目。难度改变认知复杂度而非题量、篇幅或时长，不能静默升降档。单次任务固定核心母题，跨任务优先轮换，主动复习和错题重做允许同母题不同语境；题干必须自包含，常识区分遮义回忆与情境应用，申论要求具体动宾提炼，速算按通常四舍五入并说明精度。
 
 `gk-daily-practice` 与 `/gk-coach-daily` 每次只推进一个小活动，等待真实作答后反馈。结束时 `result.md` 必须包含练习类型、已完成活动、用户原始作答、反馈与证据、后续建议；新任务的练习类型还记录实际难度，CLI 校验非空章节、类型、难度和契约匹配。缺少难度锚点的旧任务按原契约处理。这些最终文件不能证明完整交互过程或客观难度。任务不自动修改成绩、错题或复习排期。
 
-含 `activity_history_version=1` 的任务还需提交 `activities.json`。`daily_practice.py` 校验活动 ID、短标签、题干/材料、训练重点、可选来源和日期，程序计算精确内容哈希；`model_tasks.py` 在 CLI 与 Web 共用的完成路径中将活动以 `task_id + activity_id` 幂等写入 schema v8 私人表，并保存 `activities_sha256` 防止事后改写。数据库写入与 manifest 更新不是一个原子事务，失败后可重复 complete 补同步，不重复插入。活动文件与历史结果不包含用户原始作答。
+含 `activity_history_version=1` 的任务还需提交 `activities.json`。`daily_practice.py` 校验活动 ID、短标签、题干/材料、训练重点、可选来源和日期，程序计算精确内容哈希；含 `quality_policy_version=1` 的新任务复用 `question_quality.py`，速算和数量活动必须提交 `arithmetic`，逻辑活动提交 `logic` 或带具体理由的 `source_review`。质量证据只保存在任务文件并随哈希防改写，不写入活动表，不包含用户原始作答；开放活动不强行设置唯一答案。缺少质量锚点的旧任务按原契约处理。`model_tasks.py` 在 CLI 与 Web 共用的完成路径中将活动以 `task_id + activity_id` 同步写入 schema v8 私人表，并保存 `activities_sha256` 防止事后改写。重复 complete 不重复插入；修订同 ID 活动会更新数据库，文件删除的活动会同步移除。数据库写入与 manifest 更新不是一个原子事务，失败后可重复 complete 补同步。活动文件与历史结果不包含用户原始作答。
 
-新任务读取同类型、同难度最近 20 个不同哈希的活动，只把短标签和训练重点作为不可信避重摘要放入 chunks，manifest 保存对应哈希。默认避免直接重复但允许主动复习，不宣称语义级不重复。`list_daily_practice_history` 提供筛选和分页，Web 近期活动列表使用同一数据库并忽略过期响应。该表进入私人备份，不进入公开知识包。
+新任务读取同类型、同难度最近 20 个不同哈希的活动，只把短标签和训练重点作为不可信避重摘要放入 chunks，manifest 保存对应哈希；label 和 focus 可记录母题与训练方法，辅助跨任务轮换。默认避免直接重复但允许主动复习，不宣称语义级不重复。`list_daily_practice_history` 提供筛选和分页，Web 近期活动列表使用同一数据库并忽略过期响应。该表进入私人备份，不进入公开知识包。
 
 历史错题分析由 `wrong_analysis.py` 从已交卷的 `attempts` 和 `mock_items` 生成不可变 JSONL 快照，只纳入明确判错的题目，同时保留后续作答用于识别纠错和重复错误。每次最多 50 道题、200 次错误，需明确确认转发。结果契约要求必要章节并覆盖所有错误 `attempt_id`；Web 只能读取已完成结果，不能通过 HTTP 领取或完成任务。私人快照不进入公开知识包。隐藏状态通过独立 Web 可见性接口切换，列表和分析任务默认都排除隐藏题及含隐藏题的材料组，隐藏数量按当前筛选范围统计；只有显式 `include_hidden=true` 才纳入，Web 在创建前显示所选隐藏题数量，不把隐藏当作删除。
 

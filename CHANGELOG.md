@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.26.0
+
+- 同步今日学习八类实战提示词、核心母题与自包含题干规则；速算和数量活动要求 `arithmetic` 证据，逻辑活动要求 `logic` 或带理由的 `source_review`。
+- AI 出题新增 `quality_policy_version=1` 和逐题 `quality_check`，安全复算算式、枚举有限逻辑模型并拦截近似重复；同材料不同指标不会仅因共享材料被判重，机器通过仍需人工语义复核。
+- 重复 complete 会同步活动新增、修改和删除，并清理旧质量报告、`no_questions` 等互斥状态；数据库保持 schema v8，MCP 保持 43 个工具。
+- 修复其他考试新题优先筛选、阶段再测完整范围、组卷警告、错题 50 题上限、结构化畸形图片字段、知识包目标哈希冲突和档案及数值输入边界。
+- 新增 DSH `0.3.0-rc.2` 支持并保留 `0.2.2-rc.5`；Cordis 支持 4.1/4.2，真实宿主验收兼容 `ctx.tools.getAll()` 与旧版 `schemas()`。
+- 默认开发依赖升级到 DSH 0.3.0，CI 使用 Node 24.22.3，并增加旧宿主安装回归。
+- 新增手动 npm registry 发布工作流及 Trusted Publishing 配置说明；补充 registry 安装、桌面插件页更新和现有 tarball/file 用户迁移指南，保留离线 tarball 渠道。
+
 ## 0.25.0
 
 - 今日学习新增结构化活动索引：新任务完成时提交 `result.md` 与 `activities.json`，只登记实际活动，不纳入用户原始作答。

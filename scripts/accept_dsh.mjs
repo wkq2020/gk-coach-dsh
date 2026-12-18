@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const hostManifest = JSON.parse(readFileSync(new URL('../node_modules/@deepseek-ai/dsh/package.json', import.meta.url), 'utf8'))
 const archive = join(root, 'dist', `dsh-gk-coach-${manifest.version}.tgz`)
 const dshEntry = join(root, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
 const hostScript = join(root, 'scripts', 'dsh_host_acceptance.mjs')
@@ -21,6 +22,7 @@ const env = {
   GK_COACH_EXAMPLE_PACK: join(root, 'examples', 'public-pack'),
   GK_COACH_DSH_PROFILE: 'acceptance',
   GK_COACH_EXPECT_PYTHON: 'python',
+  GK_COACH_DSH_EXPECTED_HOST: hostManifest.version,
   PATH: `${join(root, 'node_modules', '.bin')}${delimiter}${process.env.PATH || ''}`,
 }
 let succeeded = false
@@ -64,7 +66,7 @@ try {
   run([hostScript])
   run([hostScript], { GK_COACH_ACCEPTANCE_MODE: 'verify' })
   succeeded = true
-  console.log(JSON.stringify({ dsh: manifest.devDependencies['@deepseek-ai/dsh'], archive, sha256, package: 'ok', install: 'ok', restart: 'ok' }))
+  console.log(JSON.stringify({ dsh: hostManifest.version, archive, sha256, package: 'ok', install: 'ok', restart: 'ok' }))
 } finally {
   if (succeeded) rmSync(temporary, { recursive: true, force: true })
   else console.error(`隔离验收目录已保留供排查：${temporary}`)

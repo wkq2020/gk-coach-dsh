@@ -19,7 +19,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.14.0'
+          node-version: '24.22.3'
       - run: python -m pip install "PyMuPDF==1.27.2.2" "mcp==1.27.0"
       - run: npm ci --ignore-scripts
       - run: npm test
@@ -30,5 +30,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: dsh-gk-coach-${{ matrix.os }}-py${{ matrix.python }}
+          path: dist/*.tgz*
+          retention-days: 7
+
+  legacy-host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: python -m pip install "PyMuPDF==1.27.2.2" "mcp==1.27.0"
+      - run: npm install --ignore-scripts --no-save --package-lock=false "@deepseek-ai/dsh@0.2.2-rc.5" "@deepseek-ai/dsh-launch-environment@0.2.2-rc.5" "@deepseek-ai/dsh-llm@0.2.2-rc.5" "@deepseek-ai/dsh-mcp-client@0.2.2-rc.5" "@deepseek-ai/cordis@~4.1.0"
+      - run: npm run test:dsh
+      - run: npm run build
+      - run: npm run test:host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-gk-coach-legacy-${{ matrix.os }}
           path: dist/*.tgz*
           retention-days: 7

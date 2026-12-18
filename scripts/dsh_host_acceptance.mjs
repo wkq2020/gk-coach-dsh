@@ -12,6 +12,11 @@ const statePath = process.env.GK_COACH_ACCEPTANCE_STATE
 const examplePack = process.env.GK_COACH_EXAMPLE_PACK
 const dataDir = process.env.GK_COACH_DATA_DIR
 const expectedPython = process.env.GK_COACH_EXPECT_PYTHON || 'python'
+const expectedHost = process.env.GK_COACH_DSH_EXPECTED_HOST
+if (expectedHost) {
+  const hostManifest = JSON.parse(readFileSync(new URL('../node_modules/@deepseek-ai/dsh/package.json', import.meta.url), 'utf8'))
+  assert.equal(hostManifest.version, expectedHost)
+}
 if (!statePath || !examplePack || !dataDir) {
   throw new Error('需要 GK_COACH_ACCEPTANCE_STATE、GK_COACH_EXAMPLE_PACK 和 GK_COACH_DATA_DIR')
 }
@@ -40,8 +45,8 @@ async function call(ctx, name, args = {}) {
   return payload
 }
 
-async function completeDailyTask(ctx, task) {
-  const skill = await ctx.skills.get('gk-daily-practice')
+async function completeModelTask(ctx, task, skillName) {
+  const skill = await ctx.skills.get(skillName)
   const match = /"([^"]+model_handoff\.py)" complete/.exec(skill.content)
   assert.ok(match, 'installed daily practice skill did not resolve model_handoff.py')
   assert.equal(canonicalPath(task.handoff_script), canonicalPath(match[1]))
@@ -61,7 +66,8 @@ async function completeDailyTask(ctx, task) {
 async function waitForTools(ctx) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
-    const tools = ctx.tools.schemas().filter((tool) => tool.name.startsWith('mcp__gk-coach__'))
+    const available = typeof ctx.tools.getAll === 'function' ? ctx.tools.getAll() : ctx.tools.schemas()
+    const tools = available.filter((tool) => tool.name.startsWith('mcp__gk-coach__'))
     if (tools.length === 43) return tools
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
@@ -116,7 +122,7 @@ async function writeFlow(ctx) {
   const health = await call(ctx, 'health')
   assert.equal(health.ok, true)
   assert.equal(health.schema_version, 8)
-  assert.equal(health.plugin_version, '0.25.0')
+  assert.equal(health.plugin_version, '0.26.0')
   assert.equal(canonicalPath(health.data_dir), canonicalPath(dataDir))
   const profileResult = await call(ctx, 'configure_profile', { exam_type: 'national', target_year: 2027, daily_minutes: 90 })
   assert.equal(profileResult.profile.target_year, 2027)
@@ -146,6 +152,31 @@ async function writeFlow(ctx) {
   assert.equal(generation.model_provider, 'user_managed_agent_session')
   assert.equal(generation.difficulty, 'hard')
   assert.equal(generation.backend_model_api_calls, 0)
+  writeFileSync(resolve(generation.task_dir, 'completed.md'), [
+    '## q1', '题干: 根据材料，2024年该指标比2023年增长了约多少？',
+    'A. 10%', 'B. 20%', 'C. 25%', 'D. 30%', '答案: B',
+    '解析: 增长量为20，增长率为(120-100)/100*100=20%。',
+    '考试: national', '考试名称: 国考', '题型: single', '答案性质: ai',
+    '答案版本: generated-v1', '知识点: xingce.data.growth', '真实性: simulated',
+    '材料ID: m1', '材料: 2023年某指标为100。2024年该指标为120。',
+  ].join('\n'), 'utf8')
+  writeFileSync(resolve(generation.task_dir, 'evidence.json'), JSON.stringify({
+    status: 'ready', questions: [{
+      external_id: 'q1', test_point: '同比增长率', difficulty: 'hard',
+      difficulty_basis: '先计算增长量，再确定基期并计算增长率，最后转换为百分数，包含多步可复核计算',
+      source_lines: [1, 2], quotes: ['2023年某指标为100。', '2024年该指标为120。'],
+      answer_rationale: '重新核算(120-100)/100*100=20%，只有B与结果一致',
+      quality_check: {
+        kind: 'arithmetic', expression: '(120-100)/100*100',
+        option_values: { A: '10', B: '20', C: '25', D: '30' }, answer: 'B',
+      },
+    }],
+  }, null, 2), 'utf8')
+  const completedGeneration = await completeModelTask(ctx, generation, 'gk-question-generator')
+  assert.equal(completedGeneration.generation_outcome, 'ready')
+  assert.equal(completedGeneration.quality_report.machine_checked, 1)
+  assert.equal(completedGeneration.quality_report.arithmetic_checked, 1)
+  assert.equal(completedGeneration.quality_report.semantic_review_required, true)
   const daily = await call(ctx, 'create_daily_practice_task', {
     practice_type: 'main_idea', minutes: 10, difficulty: 'hard', topic: '主旨概括', confirmed: true,
   })
@@ -165,15 +196,18 @@ async function writeFlow(ctx) {
   writeFileSync(resolve(daily.task_dir, 'activities.json'), JSON.stringify({ activities: [{
     activity_id: 'a1', label: activityLabel, prompt: '模拟材料：作者先介绍他人观点，再转折说明自己的立场。',
     focus: '区分观点与主旨', source_ref: '', source_date: '',
+    quality_check: { kind: 'source_review', reason: '已根据模拟材料的转折句重新核对作者立场，开放概括不适用唯一算式或有限逻辑模型' },
   }] }, null, 2), 'utf8')
-  const completedDaily = await completeDailyTask(ctx, daily)
+  const completedDaily = await completeModelTask(ctx, daily, 'gk-daily-practice')
   assert.equal(completedDaily.activity_indexed, true)
   assert.equal(completedDaily.activity_count, 1)
+  assert.equal(completedDaily.activity_quality_validated, true)
+  assert.equal(completedDaily.quality_report.source_review_required, 1)
   const history = await call(ctx, 'list_daily_practice_history', { practice_type: 'main_idea', difficulty: 'hard' })
   assert.equal(history.total, 1)
   assert.equal(history.activities[0].label, activityLabel)
   assert.equal(history.raw_answers_included, false)
-  await completeDailyTask(ctx, daily)
+  await completeModelTask(ctx, daily, 'gk-daily-practice')
   assert.equal((await call(ctx, 'list_daily_practice_history', { practice_type: 'main_idea', difficulty: 'hard' })).total, 1)
   const nextDaily = await call(ctx, 'create_daily_practice_task', {
     practice_type: 'main_idea', minutes: 5, difficulty: 'hard', topic: '主旨概括', confirmed: true,

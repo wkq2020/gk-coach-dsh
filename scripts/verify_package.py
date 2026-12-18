@@ -16,7 +16,10 @@ def main():
         "package/dsh/index.js",
         "package/dsh/cordis.patch.yml",
         "package/server/main.py",
+        "package/server/gk_coach/question_quality.py",
         "package/docs/acceptance.md",
+        "package/docs/installation.md",
+        "package/docs/publishing.md",
     }
     missing = sorted(required.difference(names))
     assert not missing, f"发布包缺少必要文件：{missing}"
